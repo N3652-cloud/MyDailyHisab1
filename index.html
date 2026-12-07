@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#166534">
+<title>My Daily হিসাব</title>
+<style>
+:root{font-family:system-ui,-apple-system,"Noto Sans Bengali",sans-serif;color:#17211b;background:#f3f7f4}
+*{box-sizing:border-box}body{margin:0}header{background:#166534;color:white;padding:22px 18px 18px;border-radius:0 0 22px 22px}
+h1{font-size:24px;margin:0 0 4px}header p{margin:0;opacity:.85;font-size:13px}
+main{max-width:680px;margin:auto;padding:14px;display:grid;gap:14px}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:10px}.card,section{background:white;border-radius:16px;padding:15px;box-shadow:0 2px 12px #102a1410}
+.card small,.muted{color:#66736b;font-size:12px}.value{font-size:23px;font-weight:750;margin-top:5px}.green{color:#15803d}.red{color:#b91c1c}
+h2{font-size:17px;margin:0 0 13px}label{font-size:13px;color:#526057;display:block;margin:10px 0 5px}
+input,select,button{font:inherit;width:100%;border-radius:10px;padding:11px;border:1px solid #d6e0d8;background:#fff}
+button{border:0;background:#166534;color:#fff;font-weight:650;margin-top:12px;cursor:pointer}
+button.secondary{background:#e8f1eb;color:#166534}button.danger{background:#fff0f0;color:#b91c1c;width:auto;padding:7px 10px;margin:0}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.preview{background:#eef7ef;padding:12px;border-radius:12px;margin-top:12px}
+.entry{border-top:1px solid #edf1ed;padding:12px 0;display:grid;gap:6px}.entry:first-child{border:0}.entrytop{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.pill{font-size:11px;background:#e8f5eb;color:#166534;border-radius:20px;padding:4px 8px}
+.actions{display:flex;gap:8px}.actions button{flex:1}
+footer{text-align:center;color:#738078;font-size:11px;padding:4px 0 20px}
+</style>
+</head>
+<body>
+<header><h1>My Daily হিসাব</h1><p>হাজিরা • মজুরি • অগ্রিম • পাওনা</p></header>
+<main>
+<div class="cards">
+ <div class="card"><small>মোট হাজিরা</small><div class="value" id="days">০ দিন</div></div>
+ <div class="card"><small>মোট আয়</small><div class="value" id="earned">৳০</div></div>
+ <div class="card"><small>মোট নিয়েছ</small><div class="value" id="taken">৳০</div></div>
+ <div class="card"><small>বর্তমান পাওনা</small><div class="value green" id="balance">৳০</div></div>
+</div>
+<section>
+<h2>নতুন দিনের হিসাব</h2>
+<div class="row"><div><label>তারিখ</label><input type="date" id="date"></div><div><label>দৈনিক মজুরি (৳)</label><input type="number" id="rate" min="1" value="500"></div></div>
+<label>আজকের হাজিরা</label>
+<select id="attendance"><option value="1">পূর্ণ দিন</option><option value=".5">অর্ধদিবস</option><option value="0">অনুপস্থিত</option></select>
+<div class="preview"><small>আজকের উপার্জন</small><div class="value green" id="todayEarned">৳৫০০</div></div>
+<label>আজ কত টাকা নিয়েছ? (৳)</label><input type="number" id="takenInput" min="0" value="0">
+<label>মন্তব্য (ঐচ্ছিক)</label><input id="note" placeholder="যেমন: সকাল থেকে কাজ করেছি">
+<button id="save">হিসাব সংরক্ষণ</button>
+</section>
+<section>
+<h2>মাসিক রিপোর্ট</h2>
+<label>মাস নির্বাচন</label><input type="month" id="month">
+<div class="row"><div class="preview"><small>এই মাসের আয়</small><div class="value" id="mEarned">৳০</div></div><div class="preview"><small>এই মাসে নিয়েছ</small><div class="value" id="mTaken">৳০</div></div></div>
+<div class="row"><div class="preview"><small>মোট হাজিরা</small><div class="value" id="mDays">০ দিন</div></div><div class="preview"><small>মাসের বাকি</small><div class="value" id="mBalance">৳০</div></div></div>
+</section>
+<section>
+<div class="entrytop"><h2 style="margin:0">আগের হিসাব</h2><span class="pill" id="count">০ টি</span></div>
+<div id="history" class="muted" style="padding-top:12px">এখনো কোনো হিসাব নেই।</div>
+<div class="actions"><button class="secondary" id="export">CSV রিপোর্ট ডাউনলোড</button><button class="secondary" id="backup">ব্যাকআপ কপি</button></div>
+<label>ব্যাকআপ পুনরুদ্ধার</label><input type="file" id="restoreFile" accept=".json,application/json">
+</section>
+<footer>তথ্য এই ফোনের ব্রাউজারে সংরক্ষিত থাকে। নিয়মিত ব্যাকআপ রাখুন।</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const bn=n=>Number(n||0).toLocaleString('bn-BD',{maximumFractionDigits:2});
+const money=n=>'৳'+bn(n);
+let records=[];
+try{records=JSON.parse(localStorage.getItem('myDailyRecordsV1')||'[]')}catch(e){records=[]}
+const saveLocal=()=>localStorage.setItem('myDailyRecordsV1',JSON.stringify(records));
+const today=new Date().toISOString().slice(0,10);$('date').value=today;$('month').value=today.slice(0,7);
+function calc(){const rate=Number($('rate').value)||0;const earn=rate*Number($('attendance').value);$('todayEarned').textContent=money(earn)}
+$('rate').addEventListener('input',calc);$('attendance').addEventListener('change',calc);
+function render(){
+ const earned=records.reduce((s,r)=>s+r.earned,0),taken=records.reduce((s,r)=>s+r.taken,0),days=records.reduce((s,r)=>s+r.fraction,0);
+ $('days').textContent=bn(days)+' দিন';$('earned').textContent=money(earned);$('taken').textContent=money(taken);
+ const bal=earned-taken;$('balance').textContent=money(Math.abs(bal));$('balance').className='value '+(bal<0?'red':'green');
+ const m=$('month').value;const list=records.filter(r=>r.date.slice(0,7)===m);
+ const me=list.reduce((s,r)=>s+r.earned,0),mt=list.reduce((s,r)=>s+r.taken,0),md=list.reduce((s,r)=>s+r.fraction,0);
+ $('mEarned').textContent=money(me);$('mTaken').textContent=money(mt);$('mDays').textContent=bn(md)+' দিন';$('mBalance').textContent=money(me-mt);
+ $('count').textContent=bn(records.length)+' টি';
+ $('history').innerHTML=records.length?records.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(r=>`<div class="entry"><div class="entrytop"><strong>${r.date}</strong><span class="pill">${r.attendance}</span></div><div>আয়: <b>${money(r.earned)}</b> · নিয়েছ: <b>${money(r.taken)}</b></div><div class="muted">${escapeHtml(r.note||'কোনো মন্তব্য নেই')}</div><div style="text-align:right"><button class="danger" onclick="removeRecord(${r.id})">মুছুন</button></div></div>`).join(''):'এখনো কোনো হিসাব নেই।';
+}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+window.removeRecord=id=>{if(confirm('এই হিসাবটি মুছে ফেলবেন?')){records=records.filter(r=>r.id!==id);saveLocal();render()}};
+$('save').onclick=()=>{
+ const date=$('date').value,rate=Number($('rate').value),fraction=Number($('attendance').value),taken=Number($('takenInput').value);
+ if(!date||!Number.isFinite(rate)||rate<=0||!Number.isFinite(taken)||taken<0){alert('তারিখ, মজুরি ও নেওয়া টাকার পরিমাণ সঠিকভাবে দিন।');return}
+ if(records.some(r=>r.date===date)){if(!confirm('এই তারিখের হিসাব আগে আছে। আরেকটি এন্ট্রি যোগ করবেন?'))return}
+ records.push({id:Date.now(),date,rate,fraction,attendance:fraction===1?'পূর্ণ দিন':fraction===.5?'অর্ধদিবস':'অনুপস্থিত',earned:rate*fraction,taken,note:$('note').value});
+ saveLocal();$('takenInput').value='0';$('note').value='';render();alert('হিসাব সংরক্ষণ হয়েছে।');
+};
+$('month').onchange=render;
+$('export').onclick=()=>{
+ const rows=[['তারিখ','হাজিরা','দৈনিক মজুরি','আয়','নিয়েছ','মন্তব্য'],...records.map(r=>[r.date,r.attendance,r.rate,r.earned,r.taken,r.note])];
+ const csv='\uFEFF'+rows.map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='daily-hisab.csv';a.click();URL.revokeObjectURL(a.href);
+};
+$('backup').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(records,null,2)],{type:'application/json'}));a.download='daily-hisab-backup.json';a.click();URL.revokeObjectURL(a.href)};
+$('restoreFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const data=JSON.parse(await f.text());if(!Array.isArray(data))throw Error();if(confirm('বর্তমান হিসাবের সঙ্গে ব্যাকআপের হিসাব যোগ করবেন?')){records=records.concat(data);saveLocal();render();alert('ব্যাকআপ যোগ হয়েছে।')}}catch(err){alert('ব্যাকআপ ফাইলটি সঠিক নয়।')}e.target.value=''};
+calc();render();
+</script>
+</body></html>
